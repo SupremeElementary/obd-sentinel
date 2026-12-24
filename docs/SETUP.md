@@ -2,8 +2,6 @@
 
 This takes you from a box of parts to alerts on your phone. No electronics experience is needed and there is no soldering. Budget about an hour.
 
-Nothing here has been run on real hardware yet (see the README), so treat the first install as a test. The "First drive" section tells you what to look for and what to send back if something does not match.
-
 ## 1. Parts
 
 | Part | Notes |
@@ -66,7 +64,7 @@ No light at all usually means the LED is on the other pin: change `STATUS_LED_PI
 
 ## 6. First drive: what to check
 
-Do the first drive with a laptop connected to the board's UART port and the Serial Monitor open, engine idling in the driveway. The log answers the open questions about this hardware combination:
+Do the first drive with a laptop connected to the board's UART port and the Serial Monitor open, engine idling in the driveway. The log tells you how your adapter and car are behaving:
 
 1. **Does the adapter connect?** Look for `[ble] connecting to "..."` then `[ble] service ... write ... notify ...`. If your adapter never appears as a match, every device seen is listed as `[ble] saw ...`; add a word from its name to `ADAPTER_NAME_HINTS`.
 2. **Does the car answer?** Look for `[obd] car answers N of 18 requests`.

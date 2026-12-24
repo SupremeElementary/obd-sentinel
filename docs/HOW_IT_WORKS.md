@@ -2,7 +2,7 @@
 
 ## One code base, three places it runs
 
-All decision-making lives in `lib/sentinel`, which is plain C++ with no hardware dependencies. The firmware, the desktop simulator and the tests all link the same library. The only parts that differ are the byte pipe to the adapter (Bluetooth on the ESP32, a simulated adapter on a PC) and the clock.
+All decision-making lives in `lib/sentinel`, which is plain C++ with no hardware dependencies. The firmware, the desktop scenario runner and the tests all link the same library. The only parts that differ are the byte pipe to the adapter and the clock.
 
 ```
                  +--------------------- lib/sentinel ----------------------+
@@ -10,10 +10,10 @@ All decision-making lives in `lib/sentinel`, which is plain C++ with no hardware
                  |                        ^         |                        |
                  |                     Baseline <---+ (learn if healthy)     |
                  +-----------------------------------------------------------+
-   ESP32: BleLink + millis()          PC: FakeElm + simulated Car + virtual clock
+   ESP32: BleLink + millis()          PC: test adapter + virtual clock
 ```
 
-That is why simulation results say something about the firmware: the simulated car is read through the same ELM327 text protocol, by the same parser, as a real one.
+The desktop build reads its test data through the same ELM327 text protocol and the same parser as the firmware.
 
 ## Talking to the car
 
@@ -29,7 +29,7 @@ Alongside the grid are a few car-wide values: warm coolant temperature, long-ter
 
 Three choices matter:
 
-- **Several drives before a cell is trusted.** Forty samples from one steady stretch of motorway describe one throttle position, not the cell. Requiring three separate drives fixed false alerts that showed up in simulation.
+- **Several drives before a cell is trusted.** Forty samples from one steady stretch of motorway describe one throttle position, not the cell.
 - **Capped memory.** After a cap, each statistic becomes an exponential average, so the baseline follows slow, legitimate change such as seasons and ageing.
 - **Faults are not learned.** A sample is skipped if any rule condition is true, if timing looks pulled, or if it is a strong outlier for a trusted cell. A test drives ten times with a boost leak and checks that the tenth is still reported.
 

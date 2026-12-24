@@ -1,0 +1,7 @@
+{
+  "name": "sentinel",
+  "version": "0.1.0",
+  "description": "Portable core of OBD Sentinel: ELM327 driver, learned baseline, anomaly rules, LLM request builder.",
+  "build": { "includeDir": "src" },
+  "dependencies": { "bblanchon/ArduinoJson": "^7.2.0" }
+}

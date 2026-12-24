@@ -1,0 +1,391 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OBD Sentinel</title>
+<style>
+  :root {
+    color-scheme: dark;
+    --page: #0b0b0b; --surface: #191919; --ink: #efefef; --ink2: #9c9c9c;
+    --grid: #303030; --axis: #474747; --ring: rgba(255,255,255,.10);
+    --series: #338ced;
+    --good: #0aac23; --warning: #fbb315; --serious: #f18a59; --critical: #dc3c3d;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--page); color: var(--ink);
+         font: 15px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  main { max-width: 1080px; margin: 0 auto; padding: 16px; display: grid; gap: 14px; }
+  header { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: baseline; }
+  h1 { font-size: 20px; margin: 0; font-weight: 650; }
+  h2 { font-size: 13px; margin: 0 0 10px; font-weight: 600; color: var(--ink2);
+       text-transform: uppercase; letter-spacing: .05em; }
+  .sub { color: var(--ink2); font-size: 13px; }
+  .card { background: var(--surface); border: 1px solid var(--ring); border-radius: 10px; padding: 14px; }
+  .banner { background: #2a2206; border: 1px solid #5c4a0a; color: #f6d77a; border-radius: 10px;
+            padding: 10px 14px; font-size: 14px; display: none; }
+  .status { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 13px; color: var(--ink2); }
+  .status b { color: var(--ink); font-weight: 600; }
+  .bar { height: 6px; background: var(--grid); border-radius: 3px; overflow: hidden; margin-top: 8px; }
+  .bar > i { display: block; height: 100%; background: var(--series); border-radius: 3px; }
+
+  .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+  .tile { background: var(--surface); border: 1px solid var(--ring); border-radius: 10px; padding: 10px 12px; }
+  .tile .k { font-size: 12px; color: var(--ink2); }
+  .tile .v { font-size: 26px; font-weight: 600; line-height: 1.2; }
+  .tile .v small { font-size: 13px; font-weight: 400; color: var(--ink2); margin-left: 3px; }
+  .tile .n { font-size: 12px; color: var(--ink2); min-height: 17px; }
+
+  .alert { border-left: 4px solid var(--ink2); padding: 2px 0 2px 12px; margin-bottom: 16px; }
+  .alert:last-child { margin-bottom: 0; }
+  .alert.warning { border-color: var(--warning); }
+  .alert.critical { border-color: var(--critical); }
+  .alert.info { border-color: var(--series); }
+  .alert .top { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; }
+  .alert .sev { font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
+  .alert.warning .sev { color: var(--warning); }
+  .alert.critical .sev { color: var(--critical); }
+  .alert.info .sev { color: var(--series); }
+  .alert .title { font-weight: 600; font-size: 16px; }
+  .alert .when { color: var(--ink2); font-size: 12px; margin-left: auto; }
+  .alert p { margin: 6px 0; max-width: 70ch; }
+  .alert .src { font-size: 12px; color: var(--ink2); }
+  .alert ul { margin: 4px 0 6px 18px; padding: 0; }
+  table.ev { border-collapse: collapse; font-size: 13px; margin-top: 6px; }
+  table.ev td { padding: 2px 14px 2px 0; }
+  table.ev td.num { text-align: right; font-variant-numeric: tabular-nums; }
+  table.ev td.norm { color: var(--ink2); }
+  .empty { color: var(--ink2); }
+
+  .chart { position: relative; margin-bottom: 6px; }
+  .chart .t { font-size: 12px; color: var(--ink2); display: flex; justify-content: space-between; }
+  .chart .t b { color: var(--ink); font-weight: 600; font-variant-numeric: tabular-nums; }
+  svg { display: block; width: 100%; overflow: visible; }
+  svg text { fill: var(--ink2); font-size: 11px; font-variant-numeric: tabular-nums; }
+  .controls { display: none; gap: 10px; align-items: center; margin-top: 10px; }
+  .controls input { flex: 1; accent-color: var(--series); }
+  button { background: #262626; color: var(--ink); border: 1px solid var(--ring); border-radius: 6px;
+           padding: 6px 12px; font: inherit; cursor: pointer; }
+  button:hover { background: #303030; }
+
+  .heat { display: grid; grid-template-columns: auto repeat(8, 1fr); gap: 2px; font-size: 11px;
+          color: var(--ink2); max-width: 560px; }
+  .heat .c { aspect-ratio: 1.9; border-radius: 3px; background: #202020; position: relative; }
+  .heat .c.trusted::after { content: ""; position: absolute; right: 4px; top: 4px; width: 5px; height: 5px;
+          border-radius: 50%; background: var(--ink); box-shadow: 0 0 0 1.5px #0b0b0b; }
+  .heat .c.now { box-shadow: 0 0 0 2px #0b0b0b, 0 0 0 4px var(--ink); z-index: 1; }
+  .heat .lab { display: flex; align-items: center; justify-content: flex-end; padding-right: 6px; }
+  .heat .xl { text-align: center; padding-top: 3px; }
+  .legend { display: flex; gap: 16px; flex-wrap: wrap; font-size: 12px; color: var(--ink2); margin-top: 10px;
+            align-items: center; }
+  .ramp { display: inline-block; width: 90px; height: 8px; border-radius: 2px; vertical-align: middle;
+          background: linear-gradient(90deg, #0e3d7e, #2370cd, #6aabf1, #cce3fd); margin: 0 6px; }
+  .dot { display: inline-block; width: 5px; height: 5px; border-radius: 50%; background: var(--ink);
+         margin-right: 6px; vertical-align: middle; }
+  #tip { position: fixed; pointer-events: none; background: #262626; border: 1px solid var(--ring);
+         border-radius: 6px; padding: 6px 9px; font-size: 12px; display: none; z-index: 5; white-space: nowrap; }
+  footer { color: var(--ink2); font-size: 12px; display: flex; gap: 14px; flex-wrap: wrap; align-items: center; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>OBD Sentinel</h1>
+    <span class="sub" id="vehicle"></span>
+  </header>
+  <div class="banner" id="banner"></div>
+
+  <section class="card">
+    <div class="status" id="status"></div>
+    <div class="bar" title="Share of everyday driving conditions learned"><i id="mat" style="width:0"></i></div>
+  </section>
+
+  <section class="card">
+    <h2>Alerts</h2>
+    <div id="alerts"><span class="empty">Nothing unusual.</span></div>
+  </section>
+
+  <section class="tiles" id="tiles"></section>
+
+  <section class="card">
+    <h2 id="charts-title">Last few minutes</h2>
+    <div id="charts"></div>
+    <div class="controls" id="controls">
+      <button id="play">Play</button>
+      <input type="range" id="scrub" min="0" max="100" value="0" aria-label="Position in drive">
+      <span class="sub" id="clock"></span>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>What has been learned</h2>
+    <div class="sub" style="margin-bottom:8px">Each cell is one driving condition: engine load (rows) at an engine speed in rpm (columns).</div>
+    <div class="heat" id="heat"></div>
+    <div class="legend">
+      <span>Samples<span class="ramp"></span>few to many</span>
+      <span><span class="dot"></span>trusted: enough data over 3+ drives</span>
+      <span>Outlined: where the engine is now</span>
+    </div>
+  </section>
+
+  <footer>
+    <span id="foot"></span>
+    <button id="reset" style="display:none">Forget learned baseline</button>
+  </footer>
+</main>
+<div id="tip"></div>
+
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const RPM_LABELS = ["<1k", "1k", "1.5k", "2k", "2.5k", "3k", "4k", "5k+"];
+const LOAD_LABELS = ["<20", "20", "35", "50", "65", "80+"];
+const TILES = [
+  ["rpm", "Engine speed", "rpm", 0], ["load", "Engine load", "%", 0],
+  ["iat", "Intake air", "C", 0], ["coolant", "Coolant", "C", 0],
+  ["timing", "Ignition timing", "deg", 1], ["knock", "Timing pulled", "deg", 1],
+  ["map", "Manifold pressure", "kPa", 0], ["stft", "Short-term trim", "%", 1],
+  ["ltft", "Long-term trim", "%", 1], ["voltage", "Voltage", "V", 1],
+];
+// Three small charts on one time axis. Different units never share a y-axis.
+const CHARTS = [
+  ["iat", "Intake air temperature", "C"],
+  ["knock", "Timing pulled by the engine computer", "deg"],
+  ["load", "Engine load", "%"],
+];
+const SEV_ICON = { critical: "\u26D4", warning: "\u26A0", info: "\u2139" };
+
+let replay = null;      // trace object when showing a recorded/simulated drive
+let cursor = 0;         // index into replay samples
+let playing = null;
+let history = [];       // live mode: recent points {t, iat, knock, load}
+let hover = null;       // hovered fraction of the time axis
+
+const fmt = (v, d) => v == null || Number.isNaN(v) ? "\u2013" : Number(v).toFixed(d);
+const mmss = ms => Math.floor(ms / 60000) + ":" + String(Math.floor(ms / 1000) % 60).padStart(2, "0");
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+
+function renderStatus(s) {
+  $("vehicle").textContent = s.vehicle || "";
+  const pct = Math.round((s.maturity || 0) * 100);
+  const parts = [
+    ["Link", s.link], ["Adapter", s.adapter || "\u2013"],
+    ["Knock data", s.knock_source === "direct" ? "direct from engine computer" : "inferred from timing"],
+    ["Learning", pct + "% of everyday driving" + (s.drives ? ", " + s.drives + " drives" : "")],
+  ];
+  if (!replay) parts.push(["Internet", s.online ? "online" : "offline"], ["AI explanations", s.ai || "off"]);
+  $("status").innerHTML = parts.map(p => `<span>${p[0]}: <b>${esc(p[1])}</b></span>`).join("");
+  $("mat").style.width = pct + "%";
+}
+
+function renderTiles(live, ctx) {
+  $("tiles").innerHTML = TILES.map(([key, label, unit, d]) => {
+    let v = key === "knock" ? (ctx ? ctx.knock : null) : live[key];
+    if (key === "knock" && live.knock_retard != null) v = live.knock_retard;
+    let normal = "";
+    if (ctx && ctx.cell_ready && key === "timing") normal = "normal here: " + fmt(ctx.timing_normal, 1);
+    if (ctx && ctx.cell_ready && key === "map") normal = "normal here: " + fmt(ctx.map_normal, 0);
+    return `<div class="tile"><div class="k">${label}</div>
+      <div class="v">${fmt(v, d)}<small>${unit}</small></div><div class="n">${normal}</div></div>`;
+  }).join("");
+}
+
+function renderAlerts(alerts, nowMs) {
+  if (!alerts.length) { $("alerts").innerHTML = '<span class="empty">Nothing unusual.</span>'; return; }
+  $("alerts").innerHTML = alerts.map(a => {
+    const when = replay ? "at " + mmss(a.t_ms) + " into the drive"
+      : a.wall ? new Date(a.wall * 1000).toLocaleString() : Math.round(a.age_s / 60) + " min ago";
+    const ai = a.ai;
+    const body = ai
+      ? `<p>${esc(ai.explanation)}</p>${ai.likely_causes && ai.likely_causes.length
+          ? "<ul>" + ai.likely_causes.map(c => `<li>${esc(c)}</li>`).join("") + "</ul>" : ""}
+         <p><b>Do now:</b> ${esc(ai.action)}</p><div class="src">Explained by AI from the readings below</div>`
+      : `<p>${esc(a.summary)}</p><div class="src">Built-in description</div>`;
+    const ev = a.evidence.map(e => `<tr><td>${esc(e.label)}</td>
+      <td class="num">${fmt(e.value, 1)} ${esc(e.unit)}</td>
+      <td class="norm">${e.normal_for_this_car != null ? "normal for this car: " + fmt(e.normal_for_this_car, 1) : ""}</td></tr>`).join("");
+    return `<div class="alert ${a.severity}"><div class="top">
+      <span class="sev">${SEV_ICON[a.severity] || ""} ${a.severity}</span>
+      <span class="title">${esc(ai ? ai.headline : a.title)}</span><span class="when">${when}</span></div>
+      ${body}<table class="ev">${ev}</table></div>`;
+  }).join("");
+}
+
+function renderHeat(cells, ctx) {
+  const map = {};
+  let max = 1;
+  for (const c of cells) { map[c[0] + "," + c[1]] = c; max = Math.max(max, c[2]); }
+  const ramp = ["#0e3d7e", "#1757ac", "#2370cd", "#338ced", "#6aabf1", "#9dc8f7", "#cce3fd"];
+  let html = "";
+  for (let l = 5; l >= 0; l--) {
+    html += `<div class="lab">${LOAD_LABELS[l]}%</div>`;
+    for (let r = 0; r < 8; r++) {
+      const c = map[r + "," + l];
+      let cls = "c", style = "", tip = `${RPM_LABELS[r]} rpm, load ${LOAD_LABELS[l]}%: no data yet`;
+      if (c) {
+        const k = Math.min(ramp.length - 1, Math.floor(Math.log(c[2] + 1) / Math.log(max + 1) * ramp.length));
+        style = `background:${ramp[k]}`;
+        if (c[3]) cls += " trusted";
+        tip = `${RPM_LABELS[r]} rpm, load ${LOAD_LABELS[l]}%: ${c[2]} samples, normal timing ${fmt(c[4], 1)} deg` +
+              (c[3] ? "" : " (still learning)");
+      }
+      if (ctx && ctx.rpm_bin === r && ctx.load_bin === l) cls += " now";
+      html += `<div class="${cls}" style="${style}" data-tip="${esc(tip)}"></div>`;
+    }
+  }
+  html += "<div></div>" + RPM_LABELS.map(x => `<div class="xl">${x}</div>`).join("");
+  $("heat").innerHTML = html;
+}
+
+function renderCharts(points, alerts, cursorT) {
+  const W = 1000, H = 96, PAD = 34;
+  if (points.length < 2) { $("charts").innerHTML = '<span class="empty">Waiting for data.</span>'; return; }
+  const t0 = points[0].t, t1 = points[points.length - 1].t, span = Math.max(1, t1 - t0);
+  const x = t => PAD + (t - t0) / span * (W - PAD - 6);
+  const at = hover != null ? points[Math.min(points.length - 1, Math.round(hover * (points.length - 1)))] : null;
+  $("charts").innerHTML = CHARTS.map(([key, label, unit], i) => {
+    const vals = points.map(p => p[key]).filter(v => v != null);
+    let lo = Math.min(0, ...vals), hi = Math.max(...vals, key === "knock" ? 6 : 1);
+    if (key === "iat") { lo = Math.min(...vals) - 3; hi += 3; }
+    const y = v => H - 16 - (v - lo) / (hi - lo || 1) * (H - 26);
+    let d = "", pen = false;
+    for (const p of points) {
+      if (p[key] == null) { pen = false; continue; }
+      d += (pen ? "L" : "M") + x(p.t).toFixed(1) + " " + y(p[key]).toFixed(1);
+      pen = true;
+    }
+    const marks = alerts.map(a => {
+      if (a.t_ms < t0 || a.t_ms > t1) return "";
+      const col = a.severity === "critical" ? "var(--critical)" : a.severity === "warning" ? "var(--warning)" : "var(--series)";
+      return `<line x1="${x(a.t_ms)}" x2="${x(a.t_ms)}" y1="6" y2="${H - 16}" stroke="${col}" stroke-width="2"/>` +
+        (i === 0 ? `<text x="${x(a.t_ms) + 5}" y="14" style="fill:var(--ink)">${SEV_ICON[a.severity] || ""} alert</text>` : "");
+    }).join("");
+    const cur = cursorT != null ? `<line x1="${x(cursorT)}" x2="${x(cursorT)}" y1="6" y2="${H - 16}" stroke="var(--ink)" stroke-width="1"/>` : "";
+    const hv = at ? `<line x1="${x(at.t)}" x2="${x(at.t)}" y1="6" y2="${H - 16}" stroke="var(--axis)" stroke-width="1"/>` +
+      (at[key] != null ? `<circle cx="${x(at.t)}" cy="${y(at[key])}" r="4" fill="var(--series)" stroke="var(--surface)" stroke-width="2"/>` : "") : "";
+    const axis = i === CHARTS.length - 1
+      ? `<text x="${PAD + 2}" y="${H - 2}">${mmss(t0)}</text><text x="${W - 6}" y="${H - 2}" text-anchor="end">${mmss(t1)}</text>` : "";
+    const shown = at ? at : points[points.length - 1];
+    return `<div class="chart"><div class="t"><span>${label}</span>
+      <b>${fmt((cursorT != null && !at ? nearest(points, cursorT) : shown)[key], 1)} ${unit}</b></div>
+      <svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" style="height:${H}px">
+      <line x1="${PAD}" x2="${W - 6}" y1="${y(hi)}" y2="${y(hi)}" stroke="var(--grid)"/>
+      <line x1="${PAD}" x2="${W - 6}" y1="${H - 16}" y2="${H - 16}" stroke="var(--axis)"/>
+      <text x="${PAD - 5}" y="${y(hi) + 4}" text-anchor="end">${fmt(hi, 0)}</text>
+      <text x="${PAD - 5}" y="${H - 13}" text-anchor="end">${fmt(lo, 0)}</text>
+      ${marks}<path d="${d}" fill="none" stroke="var(--series)" stroke-width="2" stroke-linejoin="round"
+        vector-effect="non-scaling-stroke"/>${cur}${hv}${axis}</svg></div>`;
+  }).join("");
+}
+
+function nearest(points, t) {
+  let best = points[0];
+  for (const p of points) if (Math.abs(p.t - t) < Math.abs(best.t - t)) best = p;
+  return best;
+}
+
+// ---- hover: chart crosshair and heatmap cell tooltip
+$("charts").addEventListener("pointermove", e => {
+  const r = $("charts").getBoundingClientRect();
+  hover = Math.min(1, Math.max(0, (e.clientX - r.left - r.width * 0.034) / (r.width * 0.96)));
+  draw();
+});
+$("charts").addEventListener("pointerleave", () => { hover = null; draw(); });
+$("heat").addEventListener("pointermove", e => {
+  const tip = e.target.dataset && e.target.dataset.tip;
+  $("tip").style.display = tip ? "block" : "none";
+  if (tip) { $("tip").textContent = tip; $("tip").style.left = e.clientX + 12 + "px"; $("tip").style.top = e.clientY + 12 + "px"; }
+});
+$("heat").addEventListener("pointerleave", () => { $("tip").style.display = "none"; });
+
+// ---- live mode: poll the device
+let lastState = null;
+async function poll() {
+  const s = await (await fetch("api/state", { cache: "no-store" })).json();
+  lastState = s;
+  if (s.live.rpm != null)
+    history.push({ t: s.uptime_s * 1000, iat: s.live.iat, load: s.live.load,
+                   knock: s.live.knock_retard != null ? s.live.knock_retard : s.context.knock });
+  if (history.length > 400) history.shift();
+  draw();
+}
+
+// ---- replay mode: a recorded or simulated drive
+function sampleAt(i) {
+  const row = replay.samples[i], o = { t: row[0] };
+  replay.signals.forEach((sig, k) => { o[sig.key] = row[k + 1]; });
+  return o;
+}
+
+function draw() {
+  if (replay) {
+    const cur = sampleAt(cursor);
+    const ctx = replay.context ? replay.context[cursor] : null;
+    renderStatus({ vehicle: replay.vehicle, link: "replaying a recorded drive", adapter: "simulated ELM327",
+                   knock_source: replay.knock_source, maturity: replay.maturity, drives: replay.drives });
+    renderTiles(cur, ctx ? { cell_ready: ctx[2], rpm_bin: ctx[0], load_bin: ctx[1], timing_normal: ctx[3],
+                             map_normal: ctx[4], knock: ctx[5] } : null);
+    renderAlerts(replay.alerts.filter(a => a.t_ms <= cur.t).reverse());
+    renderHeat(replay.cells || [], ctx ? { rpm_bin: ctx[0], load_bin: ctx[1] } : null);
+    renderCharts(replay.points, replay.alerts, cur.t);
+    $("clock").textContent = mmss(cur.t) + " / " + mmss(replay.samples[replay.samples.length - 1][0]);
+    $("scrub").value = cursor;
+  } else if (lastState) {
+    renderStatus(lastState);
+    renderTiles(lastState.live, lastState.context);
+    renderAlerts(lastState.alerts);
+    renderHeat(lastState.cells, lastState.context);
+    renderCharts(history, lastState.alerts.map(a => ({ ...a, t_ms: (lastState.uptime_s - a.age_s) * 1000 })), null);
+    $("foot").textContent = lastState.samples + " samples learned";
+  }
+}
+
+async function startReplay(url) {
+  replay = await (await fetch(url)).json();
+  replay.points = replay.samples.map((row, i) => {
+    const s = sampleAt(i);
+    return { t: s.t, iat: s.iat, load: s.load,
+             knock: s.knock_retard != null ? s.knock_retard : (replay.context ? replay.context[i][5] : null) };
+  });
+  $("banner").style.display = "block";
+  $("banner").textContent = (replay.simulated ? "Simulated data. " : "Recorded drive. ") +
+    "Scenario: " + replay.scenario + ". Readings come from a simulated car, not a real one.";
+  $("charts-title").textContent = "The whole drive";
+  $("controls").style.display = "flex";
+  $("scrub").max = replay.samples.length - 1;
+  const want = new URLSearchParams(location.search).get("t");
+  cursor = want ? Math.min(replay.samples.length - 1, Number(want)) : replay.samples.length - 1;
+  $("scrub").oninput = e => { cursor = Number(e.target.value); draw(); };
+  $("play").onclick = () => {
+    if (playing) { clearInterval(playing); playing = null; $("play").textContent = "Play"; return; }
+    if (cursor >= replay.samples.length - 1) cursor = 0;
+    $("play").textContent = "Pause";
+    playing = setInterval(() => {
+      cursor = Math.min(replay.samples.length - 1, cursor + 2);
+      if (cursor >= replay.samples.length - 1) $("play").click();
+      draw();
+    }, 60);
+  };
+  draw();
+}
+
+(async function main() {
+  const asked = new URLSearchParams(location.search).get("replay");
+  if (asked) return startReplay(asked);
+  try {
+    await poll();
+    setInterval(() => poll().catch(() => {}), 1000);
+    $("reset").style.display = "inline-block";
+    $("reset").onclick = async () => {
+      if (!confirm("Forget everything learned about this car and start again?")) return;
+      await fetch("api/reset-baseline", { method: "POST" });
+    };
+  } catch (e) {
+    // No device behind this page (for example the hosted demo): show the bundled drive.
+    startReplay("trace.json").catch(() => { $("banner").style.display = "block";
+      $("banner").textContent = "Cannot reach the device."; });
+  }
+})();
+</script>
+</body>
+</html>

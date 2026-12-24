@@ -1,0 +1,8 @@
+.pio/
+.vscode/
+src/my_config.h
+src/web_page.h
+sentinel_request.json
+*.trace.json
+__pycache__/
+.DS_Store

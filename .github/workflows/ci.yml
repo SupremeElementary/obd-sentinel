@@ -1,0 +1,26 @@
+name: CI
+on:
+  push:
+  pull_request:
+
+jobs:
+  test-and-build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/cache@v4
+        with:
+          path: ~/.platformio
+          key: pio-${{ hashFiles('platformio.ini') }}
+      - run: pip install platformio
+      - name: Unit and scenario tests
+        run: pio test -e native
+      - name: Simulator, direct knock
+        run: pio run -e sim && .pio/build/sim/program
+      - name: Simulator, knock inferred from timing
+        run: .pio/build/sim/program --no-uds
+      - name: Build ESP32-S3 firmware
+        run: pio run -e esp32s3
